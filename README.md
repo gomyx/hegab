@@ -29,7 +29,7 @@ From code:
 ```python
 from main import run
 
-code = run(["--write", "sample.toml"])
+code = run(["--fail-fast", "sample.toml"])
 raise SystemExit(code)
 ```
 
