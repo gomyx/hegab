@@ -1,27 +1,18 @@
 # hegab
 
-hegab: point it at your TOML files, get a list of comment trail findings, nothing more.
+hegab is a Python utility that inspects file paths for glob expand issues and returns a precise exit code.
 
-hegab - comment trail for TOML files, in Python
+hegab - glob expand for file paths, in Python
 
+## More docs
 
-## Documentation
-
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about comment trail
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/gomyx/hegab/releases) and [wiki](https://github.com/gomyx/hegab/wiki)
-
-## Motivation
-
-The short version: dotted keys and table headers can define the same table in conflicting ways. Also, arrays of tables ([[x]]) and plain arrays look similar but behave differently.
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
 ## Running it
 
 ```sh
-python -m hegab sample.toml
+python -m hegab sample.path
 ```
 
 From code:
@@ -29,18 +20,15 @@ From code:
 ```python
 from main import run
 
-code = run(["--fail-fast", "sample.toml"])
+code = run(["--fail-fast", "sample.path"])
 raise SystemExit(code)
 ```
 
 Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## What it catches
+## Motivation
 
-- Local date-times carry no offset and are easy to misread as UTC.
-- Inline tables cannot span multiple lines in TOML 1.0.
-- Integers are 64-bit, so larger values must be strings.
-- A table cannot be defined twice, even with the same keys.
+It is easy to assume this is solved. It is not: case-insensitive file systems make Readme.md and README.md collide, while symlinks can make two different paths point to one file.
 
 ## Getting it
 
@@ -50,36 +38,57 @@ pip install git+https://github.com/gomyx/hegab
 
 Single file, standard library only. Works on Python 3.10 or newer.
 
+## What it catches
+
+- Unicode file names may be stored in NFC or NFD depending on the OS.
+- Windows accepts both slashes but some APIs only one.
+- Reserved names like CON and NUL cannot be files on Windows.
+
 ## Flags
 
 | Option | Effect |
 |---|---|
-| `--limit N` | inspect at most N tables |
 | `-` | read from stdin |
-| `--format ndjson` | one JSON object per finding |
+| `--silent` | suppress output; rely on the exit code |
 | `--fail-fast` | stop at the first finding |
+| `--write` | save a repaired copy as <input>.fixed |
+| `--format ndjson` | one JSON object per finding |
 
 ## Known gaps
 
-Malformed tables are flagged, not repaired.
+Only the common dialects are covered; exotic ones are reported as unknown.
+
+## Questions
+
+**Does it work in pipelines?**
+That is the main use. Check the exit code, or parse the ndjson.
+
+**Will it modify my file paths?**
+No. `--write` creates a separate file and leaves the original alone.
+
+**Is the ordering deterministic?**
+Findings are ordered by position, then by rule name.
+
 
 ## Helping out
 
-Bug reports with a tiny reproducing table get fixed first.
+If it mis-reports something, attach the input; that is all I need.
 
-## Notes on TOML files
+## Notes on file paths
 
-Dotted keys and table headers can define the same table in conflicting ways. Arrays of tables ([[x]]) and plain arrays look similar but behave differently. Local date-times carry no offset and are easy to misread as UTC. Inline tables cannot span multiple lines in TOML 1.0. Integers are 64-bit, so larger values must be strings. A table cannot be defined twice, even with the same keys.
+Case-insensitive file systems make Readme.md and README.md collide. Symlinks can make two different paths point to one file. Unicode file names may be stored in NFC or NFD depending on the OS. Windows accepts both slashes but some APIs only one. Reserved names like CON and NUL cannot be files on Windows. Path length limits differ between systems and APIs.
 
 ## Sample output
 
 ```
-hegab [pass] table #1: dotted keys and table headers can define the same table in c
-hegab [repair] table #2: arrays of tables ([[x]]) and plain arrays look similar but b
-hegab [pass] table #3: local date-times carry no offset and are easy to misread as 
-hegab [repair] table #4: inline tables cannot span multiple lines in TOML 1.0
-hegab [repair] table #5: integers are 64-bit, so larger values must be strings
-hegab [repair] table #6: a table cannot be defined twice, even with the same keys
+hegab [note] path #1: case-insensitive file systems make Readme.md and README.md c
+hegab [note] path #2: symlinks can make two different paths point to one file
+hegab [note] path #3: Unicode file names may be stored in NFC or NFD depending on 
+hegab [repair] path #4: Windows accepts both slashes but some APIs only one
+hegab [note] path #5: reserved names like CON and NUL cannot be files on Windows
+hegab [repair] path #6: path length limits differ between systems and APIs
+hegab [pass] path #7: case-insensitive file systems make Readme.md and README.md c
+hegab [pass] path #8: symlinks can make two different paths point to one file
 ```
 
 ## Tests
@@ -88,8 +97,8 @@ Each rule has a fixture under tests/ and an expected report; the runner diffs th
 
 ## Choices made
 
-Ambiguity is reported, never guessed. Findings go to stdout, diagnostics to stderr. Flags only, no config file.
+Findings go to stdout, diagnostics to stderr. Strict by default, with flags to loosen. Ambiguity is reported, never guessed.
 
 ## History
 
-- v0.1.0: initial tagged release.
+- main: work in progress.
